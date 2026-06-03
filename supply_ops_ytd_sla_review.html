@@ -1,0 +1,725 @@
+<meta charset="utf-8">
+<title>Supply Ops · YTD SLA &amp; payment flow · 2026</title>
+<style>
+  :root{
+    --teal:#124D4D; --teal-2:#1c6b69; --mint:#9DD4CD; --peach:#F3C8C2;
+    --paper:#F7F6F6; --ink:#0a0a0a; --muted:#4a5b5b;
+    --line:rgba(18,77,77,.16); --soft:rgba(18,77,77,.06);
+    --good:#0F6E56; --warn:#854F0B; --bad:#A32D2D;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--paper);color:var(--ink);font-family:"Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif;line-height:1.5}
+  .slide{position:fixed;inset:0;display:none;flex-direction:column;justify-content:flex-start;padding:7vh 7vw 8vh;overflow:auto;animation:fade .4s ease}
+  .slide.center{justify-content:center}
+  .slide.active{display:flex}
+  .slide.dark{background:var(--teal);color:var(--paper)}
+  .slide.dark h1,.slide.dark h2,.slide.dark h3{color:var(--paper)}
+  .slide.dark .kicker{background:var(--mint);color:var(--teal)}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  h1{font-size:clamp(36px,5.4vw,72px);font-weight:800;letter-spacing:-.02em;color:var(--teal);margin:.2em 0 .3em;line-height:1.05}
+  h2{font-size:clamp(24px,3.2vw,40px);font-weight:800;color:var(--teal);max-width:24ch;margin:.1em 0 .4em;line-height:1.12}
+  h2.wide{max-width:36ch}
+  .lead{font-size:clamp(16px,1.6vw,21px);line-height:1.5;max-width:62ch}
+  .sub{font-size:clamp(15px,1.3vw,18px);color:var(--muted);max-width:70ch}
+  .slide.dark .sub{color:var(--mint)}
+  strong,.em{color:var(--teal);font-weight:700}
+  .slide.dark strong,.slide.dark .em{color:var(--mint)}
+  .kicker{display:inline-block;background:var(--mint);color:var(--teal);text-transform:uppercase;letter-spacing:.16em;font-size:11px;font-weight:700;padding:6px 14px;border-radius:30px;margin-bottom:12px}
+
+  /* chrome */
+  .progress{position:fixed;top:0;left:0;height:3px;background:var(--peach);z-index:50;transition:width .25s}
+  .wordmark{position:fixed;top:18px;left:24px;font-weight:800;letter-spacing:.04em;color:var(--teal);z-index:40;font-size:13px}
+  body.dark-slide .wordmark{color:var(--mint)}
+  .pagenum{position:fixed;bottom:18px;right:24px;font-size:12px;color:var(--muted);z-index:40}
+  body.dark-slide .pagenum{color:var(--mint)}
+  .hint{position:fixed;bottom:18px;left:24px;font-size:12px;color:var(--muted);z-index:40;letter-spacing:.04em}
+  body.dark-slide .hint{color:var(--mint)}
+  .nav{position:fixed;bottom:42px;right:24px;display:flex;gap:10px;z-index:40}
+  .nav button{width:36px;height:36px;border-radius:50%;border:0;background:var(--teal);color:var(--mint);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .nav button:hover{background:var(--teal-2)}
+
+  /* cards */
+  .cols{display:grid;gap:18px}
+  .cols.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cols.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cols.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cols.c5{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px}
+  .card.hl{background:var(--teal);color:var(--paper)}
+  .card.hl h3,.card.hl .big{color:var(--mint)}
+  .card.hl .sub-num{color:var(--mint);opacity:.85}
+  .card.peach{background:var(--peach)}
+  .card.peach h3,.card.peach .big{color:var(--teal)}
+  .card h3{margin:0 0 4px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .card .big{font-size:clamp(28px,3vw,40px);font-weight:800;color:var(--teal);line-height:1.05;margin:4px 0}
+  .card .sub-num{font-size:13px;color:var(--muted);line-height:1.45}
+
+  /* tables */
+  table.metric{width:100%;border-collapse:collapse;font-size:13px}
+  table.metric th{text-align:left;color:var(--teal);text-transform:uppercase;font-size:10.5px;letter-spacing:.06em;font-weight:700;padding:7px 9px;border-bottom:2px solid var(--line);background:transparent}
+  table.metric td{padding:6px 9px;border-bottom:1px solid var(--line);font-size:13px}
+  table.metric tr:last-child td{border-bottom:0}
+  table.metric tr.tot td{background:var(--soft);font-weight:700;color:var(--teal)}
+  table.metric td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .pct{padding:2px 8px;border-radius:6px;font-weight:600;font-variant-numeric:tabular-nums;display:inline-block;min-width:46px;text-align:right;font-size:12px}
+  .pct.g85{background:#E1F5EE;color:var(--good)}
+  .pct.g70{background:#EAF3DE;color:#3B6D11}
+  .pct.g50{background:#FAEEDA;color:var(--warn)}
+  .pct.g30{background:#FAECE7;color:#993C1D}
+  .pct.bad{background:#FCEBEB;color:var(--bad)}
+
+  /* misc */
+  .branch{background:var(--soft);border-left:4px solid var(--peach);padding:12px 16px;border-radius:0 12px 12px 0;font-size:13.5px;line-height:1.55}
+  .branch strong{color:var(--teal)}
+  .note{background:#fff;border-left:3px solid var(--mint);padding:9px 14px;font-style:italic;color:var(--muted);font-size:12.5px;margin:8px 0}
+  ul.bullets{list-style:none;padding:0;margin:6px 0}
+  ul.bullets li{position:relative;padding-left:18px;margin:5px 0;font-size:13.5px;line-height:1.5}
+  ul.bullets li::before{content:"";position:absolute;left:0;top:8px;width:7px;height:7px;background:var(--peach)}
+  ul.checks li::before{background:var(--mint)}
+  .pill{display:inline-block;background:var(--mint);color:var(--teal);padding:2px 9px;border-radius:30px;font-size:11px;font-weight:600;letter-spacing:.02em}
+  .pill.py{background:var(--peach)}
+  .pill.red{background:#FCEBEB;color:var(--bad)}
+  code{background:var(--soft);color:var(--teal);padding:1px 6px;border-radius:5px;font-size:.92em}
+
+  /* contents */
+  .toc{display:grid;grid-template-columns:36px 1fr;gap:10px 14px;align-items:start;font-size:14px;line-height:1.4;margin-top:18px}
+  .toc .n{font-weight:800;color:var(--peach);font-size:18px}
+  .toc .ti{color:var(--ink)}
+  .toc .ti b{color:var(--teal)}
+
+  /* bar viz */
+  .bar-row{display:grid;grid-template-columns:230px 1fr 80px;align-items:center;gap:10px;margin:5px 0;font-size:12px}
+  .bar-row .lbl{color:var(--ink);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bar-row .bar-track{background:var(--soft);height:13px;border-radius:4px;overflow:hidden}
+  .bar-row .bar-fill{height:100%}
+  .bar-row .val{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+
+  /* leg */
+  .leg{display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:start;padding:14px;background:#fff;border-radius:12px;border:1px solid var(--line)}
+  .leg .num{width:32px;height:32px;border-radius:50%;background:var(--teal);color:var(--mint);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}
+  .leg.f .num{background:var(--peach);color:var(--teal)}
+  .leg.t .num{background:var(--mint);color:var(--teal)}
+  .leg h4{margin:0 0 2px;color:var(--teal);font-size:14px}
+  .leg .vals{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+  .leg .vals span{padding:2px 8px;background:var(--soft);border-radius:6px}
+  .leg .vals strong{color:var(--teal)}
+
+  /* progress bar w/ target marker */
+  .target-bar{position:relative;height:10px;background:var(--soft);border-radius:5px;overflow:visible;margin-top:8px}
+  .target-bar .fill{height:100%;background:var(--peach);border-radius:5px}
+  .target-bar .target{position:absolute;top:-4px;width:2px;height:18px;background:var(--teal)}
+  .target-bar .target-label{position:absolute;top:-22px;font-size:10px;color:var(--teal);font-weight:700;transform:translateX(-50%)}
+</style>
+
+<div class="progress" id="progress"></div>
+<div class="wordmark">TRAVELIER · SUPPLY OPS</div>
+<div class="hint">← → arrows · click halves · scroll</div>
+<div class="pagenum" id="pagenum">1 / 17</div>
+<div class="nav"><button id="prev" aria-label="previous">‹</button><button id="next" aria-label="next">›</button></div>
+
+<!-- 1. Cover -->
+<section class="slide dark center active">
+  <span class="kicker">YTD review · Jan–early Jun 2026</span>
+  <h1>Supply Ops<br>YTD SLA &amp; payment flow</h1>
+  <p class="lead">2,420 invoices · 444 operators · 6 agents.<br>How fast we bill, how fast operators get paid, and where we sit against the 85% bar.</p>
+</section>
+
+<!-- 2. Contents -->
+<section class="slide center">
+  <span class="kicker">Contents</span>
+  <h2 class="wide">From the headline number, down to each agent's queue.</h2>
+  <div class="cols c2" style="margin-top:14px;gap:24px">
+    <div>
+      <div class="toc">
+        <div class="n">01</div><div class="ti"><b>Strategic snapshot</b> — where Supply Ops stands</div>
+        <div class="n">02</div><div class="ti"><b>Success rate vs 85% target</b> — created &lt;4d, paid &lt;7d</div>
+        <div class="n">03</div><div class="ti"><b>3-leg flow</b> — agent · finance · total wait</div>
+        <div class="n">04</div><div class="ti"><b>Distribution</b> — invoice-level buckets</div>
+        <div class="n">05</div><div class="ti"><b>Monthly trend</b> — what's moving, what isn't</div>
+        <div class="n">06</div><div class="ti"><b>Top 15 offenders</b> — three patterns</div>
+        <div class="n">07</div><div class="ti"><b>Agent comparison</b> — single grid</div>
+      </div>
+    </div>
+    <div>
+      <div class="toc">
+        <div class="n">08</div><div class="ti"><b>Pinyapat Chainara</b> · book of 1,014</div>
+        <div class="n">09</div><div class="ti"><b>Sompong Saengphet</b> · 734</div>
+        <div class="n">10</div><div class="ti"><b>Pradtana Poonsri</b> · 368</div>
+        <div class="n">11</div><div class="ti"><b>Madina Zhumabayeva</b> · 155</div>
+        <div class="n">12</div><div class="ti"><b>Sarah Wong Soo Yee</b> · 102</div>
+        <div class="n">13</div><div class="ti"><b>Pichet</b> · 47</div>
+        <div class="n">14</div><div class="ti"><b>Methodology</b> — how SLA is computed</div>
+        <div class="n">15</div><div class="ti"><b>Operational asks</b> — next 30 days</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Strategic snapshot -->
+<section class="slide center">
+  <span class="kicker">Strategic snapshot · the verdict</span>
+  <h2 class="wide">We bill clean on volume but miss the 85% bar on speed.</h2>
+  <div class="cols c4" style="margin-top:18px">
+    <div class="card"><h3>Invoices YTD</h3><div class="big">2,420</div><div class="sub-num">excl. Custom &amp; Unknown cycles</div></div>
+    <div class="card"><h3>Operators</h3><div class="big">444</div><div class="sub-num">across 6 target agents</div></div>
+    <div class="card peach"><h3>Created &lt; 4 days</h3><div class="big">62.1%</div><div class="sub-num">vs 85% target · gap <strong>22.9 pts</strong></div></div>
+    <div class="card peach"><h3>Paid &lt; 7 days</h3><div class="big">59.0%</div><div class="sub-num">vs 85% target · gap <strong>26.0 pts</strong></div></div>
+  </div>
+  <div class="cols c3" style="margin-top:18px">
+    <div class="card"><h3>Median total wait</h3><div class="big">6d</div><div class="sub-num">cycle end → money in operator's bank</div></div>
+    <div class="card"><h3>P90 total wait</h3><div class="big">13d</div><div class="sub-num">9 in 10 invoices clear inside two weeks</div></div>
+    <div class="card hl"><h3>Critical &gt; 30 days</h3><div class="big">43</div><div class="sub-num">1.8% of invoices · concentrated in Pichet's Japan + Phi Phi backlog</div></div>
+  </div>
+</section>
+
+<!-- 4. Success rate vs 85% -->
+<section class="slide center">
+  <span class="kicker">Holistic · success rate vs 85%</span>
+  <h2 class="wide">Agent leg is the bigger gap. Finance leg is steady.</h2>
+  <div class="cols c2" style="margin-top:18px">
+    <div class="card">
+      <h3>① Created &lt; 4 days · agent leg</h3>
+      <div class="big">62.1%</div>
+      <div class="sub-num"><strong>1,503</strong> of 2,420 invoices created within 4 days of cycle close</div>
+      <div class="target-bar" style="margin-top:18px">
+        <div class="target-label" style="left:85%">85% target</div>
+        <div class="fill" style="width:62.1%"></div>
+        <div class="target" style="left:85%"></div>
+      </div>
+      <div class="sub-num" style="margin-top:8px">Gap to target: <strong>22.9 pts</strong></div>
+    </div>
+    <div class="card">
+      <h3>② Paid &lt; 7 days · total wait</h3>
+      <div class="big">59.0%</div>
+      <div class="sub-num"><strong>1,427</strong> of 2,420 invoices cleared to operator within 7 days of cycle close</div>
+      <div class="target-bar" style="margin-top:18px">
+        <div class="target-label" style="left:85%">85% target</div>
+        <div class="fill" style="width:59.0%"></div>
+        <div class="target" style="left:85%"></div>
+      </div>
+      <div class="sub-num" style="margin-top:8px">Gap to target: <strong>26.0 pts</strong></div>
+    </div>
+  </div>
+  <div class="branch" style="margin-top:14px">
+    <strong>Read:</strong> ~38% of invoices take 4+ days for the agent to create. Once created, Finance clears them in ≤2d median — they're not the bottleneck. Closing the agent gap moves both metrics.
+  </div>
+</section>
+
+<!-- 5. 3-leg flow -->
+<section class="slide center">
+  <span class="kicker">Holistic · flow decomposition</span>
+  <h2 class="wide">What the operator actually experiences, broken into three legs.</h2>
+  <div class="cols c3" style="margin-top:18px">
+    <div class="leg">
+      <div class="num">1</div>
+      <div>
+        <h4>Agent SLA</h4>
+        <div class="sub-num">cycle end → invoice created</div>
+        <div class="vals"><span>median <strong>3d</strong></span><span>p90 <strong>11d</strong></span><span>mean 4.8d</span><span>max 374d</span></div>
+      </div>
+    </div>
+    <div class="leg f">
+      <div class="num">2</div>
+      <div>
+        <h4>Finance lag</h4>
+        <div class="sub-num">invoice created → paid</div>
+        <div class="vals"><span>median <strong>2d</strong></span><span>p90 <strong>7d</strong></span><span>mean 2.8d</span><span>max 16d</span></div>
+      </div>
+    </div>
+    <div class="leg t">
+      <div class="num">3</div>
+      <div>
+        <h4>Total operator wait</h4>
+        <div class="sub-num">cycle end → money in bank</div>
+        <div class="vals"><span>median <strong>6d</strong></span><span>p90 <strong>13d</strong></span><span>mean 7.6d</span><span>max 374d</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="note" style="margin-top:14px"><strong style="font-style:normal">On P90:</strong> P90(total) ≠ P90(agent) + P90(finance) — different invoices hit the 90th percentile in each leg.</div>
+  <div class="branch" style="margin-top:10px">
+    <strong>Finance is hitting target.</strong> P90 = 7d means 90% of invoices are paid within a week of creation. If we close the agent leg, total wait drops directly — no Finance handoff needed.
+  </div>
+</section>
+
+<!-- 6. Distribution -->
+<section class="slide center">
+  <span class="kicker">Holistic · invoice distribution vs 4-day SLA</span>
+  <h2 class="wide">62% of invoices created within target. 38% are over.</h2>
+  <div style="margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px">
+    <div id="distInv"></div>
+    <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);display:flex;justify-content:space-between;font-size:12px;color:var(--muted)">
+      <span><strong style="color:var(--good)">◀ Pass</strong> · SLA ≤ 3d · 1,503 invoices (62.1%)</span>
+      <span><strong style="color:var(--bad)">Fail ▶</strong> · SLA ≥ 4d · 917 invoices (37.9%)</span>
+    </div>
+  </div>
+  <div class="cols c3" style="margin-top:14px">
+    <div class="card" style="background:#E1F5EE"><h3>Pass · ≤ 3 days</h3><div class="big" style="color:var(--good)">62.1%</div><div class="sub-num">1,503 invoices · target = 85%</div></div>
+    <div class="card peach"><h3>Recoverable · 4–14d</h3><div class="big">30.7%</div><div class="sub-num">743 invoices · the band to attack first</div></div>
+    <div class="card hl"><h3>Tail · &gt; 14 days</h3><div class="big">7.2%</div><div class="sub-num">174 invoices · root-cause needed</div></div>
+  </div>
+</section>
+
+<!-- 7. Monthly trend -->
+<section class="slide center">
+  <span class="kicker">Holistic · monthly trend</span>
+  <h2 class="wide">February was the peak. March–April paid&lt;7d collapsed — Finance signal, not us.</h2>
+  <table class="metric" style="margin-top:14px;max-width:680px">
+    <thead><tr>
+      <th>Created month</th>
+      <th class="num" style="text-align:right">n</th>
+      <th class="num" style="text-align:right">Created &lt;4d</th>
+      <th class="num" style="text-align:right">Paid &lt;7d</th>
+    </tr></thead>
+    <tbody id="trendBody"></tbody>
+  </table>
+  <div class="cols c2" style="margin-top:14px">
+    <div class="card"><h3>Jan: agent leg dip</h3><div class="sub-num">Created &lt;4d at 35.9% — year-end backlog + Dec catch-up. Self-cleared by Feb (76.5%).</div></div>
+    <div class="card peach"><h3>Mar–Apr: payment leg drop</h3><div class="sub-num">Paid&lt;7d went 72% → 55% → 38.7%. Agent leg held — this is a <strong>Finance signal</strong>. May rebounded to 64.6%.</div></div>
+  </div>
+</section>
+
+<!-- 8. Top offenders -->
+<section class="slide center">
+  <span class="kicker">Drill-down · top 15 offenders</span>
+  <h2 class="wide">Three patterns: catch-up, batched, chronic.</h2>
+  <div id="offTable" style="margin-top:12px"></div>
+  <div class="cols c3" style="margin-top:16px">
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="pill" style="background:var(--mint);color:var(--teal)">catch-up</span><span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">self-clearing</span></div>
+      <h3 style="margin:0 0 6px;font-size:15px;color:var(--teal);text-transform:none;letter-spacing:0">Backlog catch-up</h3>
+      <div class="sub-num"><strong>Phi Phi Logistic</strong> 107→79→48→18 across Jan–Apr. <strong>Ranong Ferry</strong> 86d Feb. Track but don't intervene.</div>
+    </div>
+    <div class="card peach">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="pill" style="background:#fff;color:var(--teal)">batched</span><span style="font-size:11px;color:var(--teal);text-transform:uppercase;letter-spacing:.04em;opacity:.7">workflow fix</span></div>
+      <h3 style="margin:0 0 6px;font-size:15px;color:var(--teal);text-transform:none;letter-spacing:0">Batched processing</h3>
+      <div class="sub-num" style="color:var(--teal);opacity:.85">Pichet's Japan cluster: AT Liner, Kirakira, Sakura Kotsu, Tourist Bus SK — all 22.4d avg × 5 invoices each. One handover cadence.</div>
+    </div>
+    <div class="card hl">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="pill" style="background:#F3C8C2;color:var(--teal)">chronic</span><span style="font-size:11px;color:var(--mint);text-transform:uppercase;letter-spacing:.04em">action required</span></div>
+      <h3 style="margin:0 0 6px;font-size:15px;color:var(--mint);text-transform:none;letter-spacing:0">Chronic friction</h3>
+      <div class="sub-num" style="color:var(--mint)"><strong style="color:var(--paper)">Sapthaweephol</strong> 8 inv · 21.8d. <strong style="color:var(--paper)">Phuket Marine</strong> 4 inv · 36.2d. <strong style="color:var(--paper)">Anda Krabi</strong> 4 inv · 35d. Root-cause needed.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 9. Agent comparison -->
+<section class="slide center">
+  <span class="kicker">Drill-down · agent comparison</span>
+  <h2 class="wide">Volume drives discipline. Big books are closest to the 85% bar.</h2>
+  <table class="metric" style="margin-top:14px">
+    <thead><tr>
+      <th>Agent</th>
+      <th class="num" style="text-align:right">Invoices</th>
+      <th class="num" style="text-align:right">Avg SLA</th>
+      <th class="num" style="text-align:right">Created &lt;4d</th>
+      <th class="num" style="text-align:right">Paid &lt;7d</th>
+      <th>Note</th>
+    </tr></thead>
+    <tbody id="agentCmpBody"></tbody>
+  </table>
+  <div class="branch" style="margin-top:14px">
+    <strong>Read:</strong> Pinyapat &amp; Sompong are at the gate. Pradtana clears Finance well but lags on creation. Madina, Sarah, Pichet are structurally behind — small books of high-friction operators.
+  </div>
+</section>
+
+<!-- 10. Pinyapat -->
+<section class="slide center">
+  <span class="kicker">Agent deep dive · 08</span>
+  <h2 class="wide">Pinyapat Chainara — biggest book, closest to 85%.</h2>
+  <div class="cols c4" style="margin-top:14px">
+    <div class="card"><h3>Invoices YTD</h3><div class="big">1,014</div><div class="sub-num">42% of all 6-agent volume</div></div>
+    <div class="card"><h3>Avg agent SLA</h3><div class="big">3.2d</div><div class="sub-num">median 2d · p90 8d</div></div>
+    <div class="card peach"><h3>Created &lt;4d</h3><div class="big">74%</div><div class="sub-num">gap 11 pts to 85%</div></div>
+    <div class="card peach"><h3>Paid &lt;7d</h3><div class="big">64%</div><div class="sub-num">gap 21 pts to 85%</div></div>
+  </div>
+  <div class="cols c2" style="margin-top:14px">
+    <div>
+      <h3 style="color:var(--teal);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px">Monthly</h3>
+      <table class="metric">
+        <thead><tr><th>Month</th><th class="num" style="text-align:right">n</th><th class="num" style="text-align:right">Avg</th><th class="num" style="text-align:right">cr&lt;4</th><th class="num" style="text-align:right">pd&lt;7</th></tr></thead>
+        <tbody id="agent-pinyapat"></tbody>
+      </table>
+    </div>
+    <div>
+      <h3 style="color:var(--teal);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px">Book signal</h3>
+      <ul class="bullets">
+        <li><strong>Top 5 by volume</strong> all at avg &lt;4d: Koh Tao Booking Center, Transport Co, Lanta Super Concord, Bangkok Booking Center, BangkokTaxi24 (15 invoices each).</li>
+        <li><strong>Drag</strong>: 4 Krabi/Phi Phi area operators — Phi Phi Logistic (63d), Ranong Ferry (47d), Phuket Marine (41d), Anda Krabi (35d). These 13 invoices are pulling the avg up.</li>
+        <li><strong>Apr paid&lt;7d at 35%</strong> — same Finance signal everyone has.</li>
+      </ul>
+      <div class="branch" style="margin-top:10px"><strong>Recommendation:</strong> Address the 4 chronic Krabi-area operators; expect avg to drop from 3.2d to ~2.5d, lifting created&lt;4d toward 85%.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 11. Sompong -->
+<section class="slide center">
+  <span class="kicker">Agent deep dive · 09</span>
+  <h2 class="wide">Sompong Saengphet — second largest, similar profile.</h2>
+  <div class="cols c4" style="margin-top:14px">
+    <div class="card"><h3>Invoices YTD</h3><div class="big">734</div><div class="sub-num">30% of 6-agent volume</div></div>
+    <div class="card"><h3>Avg agent SLA</h3><div class="big">3.6d</div><div class="sub-num">median 2d · p90 9d</div></div>
+    <div class="card peach"><h3>Created &lt;4d</h3><div class="big">69%</div><div class="sub-num">gap 16 pts to 85%</div></div>
+    <div class="card peach"><h3>Paid &lt;7d</h3><div class="big">60%</div><div class="sub-num">gap 25 pts to 85%</div></div>
+  </div>
+  <div class="cols c2" style="margin-top:14px">
+    <div>
+      <h3 style="color:var(--teal);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px">Monthly</h3>
+      <table class="metric">
+        <thead><tr><th>Month</th><th class="num" style="text-align:right">n</th><th class="num" style="text-align:right">Avg</th><th class="num" style="text-align:right">cr&lt;4</th><th class="num" style="text-align:right">pd&lt;7</th></tr></thead>
+        <tbody id="agent-sompong"></tbody>
+      </table>
+    </div>
+    <div>
+      <h3 style="color:var(--teal);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px">Book signal</h3>
+      <ul class="bullets">
+        <li><strong>Top 5 by volume</strong>: ThaiRoute API, Pornpinyo Marine, Mekong Transfer, King Travel, Siamese Trans — all under 2d avg.</li>
+        <li><strong>Drag</strong>: Sapthaweephol (6 inv, 27.8d), Huahin Pran (9 inv, 16.9d), At Lanta Vacation (4 inv, 16d), Ruea Chor Maetapee (9 inv, 14.8d).</li>
+        <li>Jan created&lt;4d only 39% — improved every month since.</li>
+      </ul>
+      <div class="branch" style="margin-top:10px"><strong>Recommendation:</strong> Sapthaweephol is the single biggest leak (6 invoices × 27d). One conversation with that operator could push Sompong above 75%.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 12. Pradtana -->
+<section class="slide center">
+  <span class="kicker">Agent deep dive · 10</span>
+  <h2 class="wide">Pradtana Poonsri — inverse profile: slow to create, fast to pay.</h2>
+  <div class="cols c4" style="margin-top:14px">
+    <div class="card"><h3>Invoices YTD</h3><div class="big">368</div><div class="sub-num">15% of 6-agent volume</div></div>
+    <div class="card"><h3>Avg agent SLA</h3><div class="big">5.0d</div><div class="sub-num">median 3d · p90 13d</div></div>
+    <div class="card peach"><h3>Created &lt;4d</h3><div class="big">49%</div><div class="sub-num">gap 36 pts — biggest agent gap</div></div>
+    <div class="card" style="background:#E1F5EE"><h3>Paid &lt;7d</h3><div class="big" style="color:var(--good)">72%</div><div class="sub-num">closest of all to 85%</div></div>
+  </div>
+  <div class="cols c2" style="margin-top:14px">
+    <div>
+      <h3 style="color:var(--teal);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px">Monthly</h3>
+      <table class="metric">
+        <thead><tr><th>Month</th><th class="num" style="text-align:right">n</th><th class="num" style="text-align:right">Avg</th><th class="num" style="text-align:right">cr&lt;4</th><th class="num" style="text-align:right">pd&lt;7</th></tr></thead>
+        <tbody id="agent-pradtana"></tbody>
+      </table>
+    </div>
+    <div>
+      <h3 style="color:var(--teal);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px">Book signal</h3>
+      <ul class="bullets">
+        <li><strong>Top 5 by volume</strong>: Sapa Discovery (11 inv, 6.2d), Asian Discovery, Lakkbay, NewLivitrans, Ha Tien Xanh — mostly 1-6d.</li>
+        <li><strong>Drag</strong>: Fanxipan Express (5 inv, 11.8d), Lovely Century (11d), DK Brothers (9.5d). All Vietnam — moderate, not extreme.</li>
+        <li>Jan created&lt;4d was 3% — recovered to 73% in Feb. May dropped to 25% — worth a check.</li>
+      </ul>
+      <div class="branch" style="margin-top:10px"><strong>Recommendation:</strong> Her book has mostly PayPal/Wise payouts — finance leg is fast. The 49% creation rate is the real lever. Investigate Jan and May dips.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 13. Madina -->
+<section class="slide center">
+  <span class="kicker">Agent deep dive · 11</span>
+  <h2 class="wide">Madina Zhumabayeva — Indonesia book, structurally slower.</h2>
+  <div class="cols c4" style="margin-top:14px">
+    <div class="card"><h3>Invoices YTD</h3><div class="big">155</div><div class="sub-num">6% of 6-agent volume</div></div>
+    <div class="card"><h3>Avg agent SLA</h3><div class="big">10.9d</div><div class="sub-num">median 8d · p90 23d</div></div>
+    <div class="card" style="background:#FCEBEB"><h3>Created &lt;4d</h3><div class="big" style="color:var(--bad)">24%</div><div class="sub-num">gap 61 pts to 85%</div></div>
+    <div class="card" style="background:#FCEBEB"><h3>Paid &lt;7d</h3><div class="big" style="color:var(--bad)">28%</div><div class="sub-num">gap 57 pts to 85%</div></div>
+  </div>
+  <div class="cols c2" style="margin-top:14px">
+    <div>
+      <h3 style="color:var(--teal);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px">Monthly</h3>
+      <table class="metric">
+        <thead><tr><th>Month</th><th class="num" style="text-align:right">n</th><th class="num" style="text-align:right">Avg</th><th class="num" style="text-align:right">cr&lt;4</th><th class="num" style="text-align:right">pd&lt;7</th></tr></thead>
+        <tbody id="agent-madina"></tbody>
+      </table>
+    </div>
+    <div>
+      <h3 style="color:var(--teal);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px">Book signal</h3>
+      <ul class="bullets">
+        <li><strong>Top 5</strong>: Cipta Magir (11 inv, 18.7d), Trans Nusa Bahari (9 inv, 3.6d — outlier good), Tanis Fast Cruise (9 inv, 13.2d), Bali Marine (7 inv, 12d), Wijaya Tramena (6 inv, 19d).</li>
+        <li><strong>Drag</strong>: most of her book is moderate-to-slow. Cipta Magir and Wijaya Tramena are the chronic ones.</li>
+        <li>Jan was 16.2d avg — Indonesia operators bill slowly.</li>
+      </ul>
+      <div class="branch" style="margin-top:10px"><strong>Recommendation:</strong> Indonesia / Bali ferry book has structural delay. Look at Midtrans / BCA cycle terms with Inventory — may need renegotiated cadence rather than agent intervention.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 14. Sarah -->
+<section class="slide center">
+  <span class="kicker">Agent deep dive · 12</span>
+  <h2 class="wide">Sarah Wong Soo Yee — Europe / global, single hot operator dragging.</h2>
+  <div class="cols c4" style="margin-top:14px">
+    <div class="card"><h3>Invoices YTD</h3><div class="big">102</div><div class="sub-num">4% of 6-agent volume</div></div>
+    <div class="card"><h3>Avg agent SLA</h3><div class="big">13.4d</div><div class="sub-num">median 12d · p90 25d</div></div>
+    <div class="card" style="background:#FCEBEB"><h3>Created &lt;4d</h3><div class="big" style="color:var(--bad)">19%</div><div class="sub-num">gap 66 pts to 85%</div></div>
+    <div class="card" style="background:#FCEBEB"><h3>Paid &lt;7d</h3><div class="big" style="color:var(--bad)">21%</div><div class="sub-num">gap 64 pts to 85%</div></div>
+  </div>
+  <div class="cols c2" style="margin-top:14px">
+    <div>
+      <h3 style="color:var(--teal);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px">Monthly</h3>
+      <table class="metric">
+        <thead><tr><th>Month</th><th class="num" style="text-align:right">n</th><th class="num" style="text-align:right">Avg</th><th class="num" style="text-align:right">cr&lt;4</th><th class="num" style="text-align:right">pd&lt;7</th></tr></thead>
+        <tbody id="agent-sarah"></tbody>
+      </table>
+    </div>
+    <div>
+      <h3 style="color:var(--teal);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px">Book signal</h3>
+      <ul class="bullets">
+        <li><strong>Top 5</strong>: Rail Europe (6 inv, 8.8d), Flix SE (5 inv, <strong>30.8d</strong>), Daytrip, Movelia, Cheap Transportation.</li>
+        <li><strong>Drag</strong>: Flix SE is a single huge problem (5 invoices avg 31d). SiKat (24d), Anis Transport (22d), My Boracay (21d).</li>
+        <li>Pattern is flat across months — 11-16d every month. Structural, not bursty.</li>
+      </ul>
+      <div class="branch" style="margin-top:10px"><strong>Recommendation:</strong> Flix SE alone is responsible for ~30% of her late tail. Single supplier escalation could pull Sarah from 13.4d to ~10d.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 15. Pichet -->
+<section class="slide center">
+  <span class="kicker">Agent deep dive · 13</span>
+  <h2 class="wide">Pichet — small book of Japan operators, batched workflow.</h2>
+  <div class="cols c4" style="margin-top:14px">
+    <div class="card"><h3>Invoices YTD</h3><div class="big">47</div><div class="sub-num">2% of 6-agent volume</div></div>
+    <div class="card"><h3>Avg agent SLA</h3><div class="big">18.0d</div><div class="sub-num">slowest of 6 · p90 30d</div></div>
+    <div class="card" style="background:#FCEBEB"><h3>Created &lt;4d</h3><div class="big" style="color:var(--bad)">15%</div><div class="sub-num">gap 70 pts to 85%</div></div>
+    <div class="card" style="background:#FCEBEB"><h3>Paid &lt;7d</h3><div class="big" style="color:var(--bad)">17%</div><div class="sub-num">gap 68 pts to 85%</div></div>
+  </div>
+  <div class="cols c2" style="margin-top:14px">
+    <div>
+      <h3 style="color:var(--teal);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px">Monthly</h3>
+      <table class="metric">
+        <thead><tr><th>Month</th><th class="num" style="text-align:right">n</th><th class="num" style="text-align:right">Avg</th><th class="num" style="text-align:right">cr&lt;4</th><th class="num" style="text-align:right">pd&lt;7</th></tr></thead>
+        <tbody id="agent-pichet"></tbody>
+      </table>
+    </div>
+    <div>
+      <h3 style="color:var(--teal);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px">Book signal</h3>
+      <ul class="bullets">
+        <li><strong>Top 5 = same 5 Japan operators</strong>: AT Liner, Kirakira, Sakura Kotsu, Tourist Bus Sakura Kotsu, Camellia. All 5 invoices each, all 22.4d avg — <strong>perfect batching signal</strong>.</li>
+        <li>One workflow handover creates all 5 invoices on the same day each cycle.</li>
+        <li>Mar–Apr avg was 23–25d. May recovered to 21d.</li>
+      </ul>
+      <div class="branch" style="margin-top:10px"><strong>Recommendation:</strong> This is a workflow fix, not a discipline fix. Move Japan batched cycles to API integration or split the handover earlier in the month. Should pull Pichet from 18d to under 8d.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 16. Methodology + SLA=0 -->
+<section class="slide center">
+  <span class="kicker">Methodology · definitions</span>
+  <h2 class="wide">How we computed everything.</h2>
+  <div class="cols c2" style="margin-top:14px">
+    <div>
+      <ul class="bullets">
+        <li><strong>Dataset:</strong> 6 createdon-filtered exports, Jan–Jun 2026. 4,594 raw rows → 2,653 for the 6 target agents → <strong>2,420</strong> after excluding Custom &amp; Unknown invoice cycles.</li>
+        <li><strong>Operator name:</strong> extracted from <code>to account</code> field, taking the segment after "account /" (or paygate / subcontractor).</li>
+        <li><strong>Cycle type:</strong> Full month, Half month, 10-day cycle, Custom, Unknown — classified from date_from / date_to.</li>
+        <li><strong>Agent SLA:</strong> <code>created − (date_to + 1d)</code>. Days from first day after cycle to when invoice was created.</li>
+        <li><strong>Finance lag:</strong> <code>paidon − created</code>.</li>
+        <li><strong>Total wait:</strong> <code>paidon − (date_to + 1d)</code>.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="card peach">
+        <h3>What does SLA = 0 mean?</h3>
+        <div class="sub-num" style="line-height:1.6;color:var(--teal)">
+          Invoice created on the literal first day after the cycle. Best possible same-day billing.<br><br>
+          We saw <strong>504 invoices at SLA ≤ 0</strong>:<br>
+          • <strong>421</strong> exactly 0 — same-day billing (mostly 10-day cycles closed day-1)<br>
+          • <strong>82</strong> at SLA = −1 — created on the cycle's last day, before close (Pinyapat's pre-staging of Half-month Jan)<br>
+          • <strong>1</strong> outlier at −9 (Pradtana, Thien Van Limousine)<br><br>
+          ~21% of invoices sit at SLA ≤ 0. <strong>Not a data bug</strong> — workflow signal that fast cycles get pre-staged.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 17. Asks -->
+<section class="slide dark center">
+  <span class="kicker">Operational asks · next 30 days</span>
+  <h2 class="wide">Three moves to close 15+ points of the gap.</h2>
+  <div class="cols c3" style="margin-top:18px">
+    <div class="card hl">
+      <h3>① Workflow fix</h3>
+      <p style="font-size:13.5px;line-height:1.55;color:var(--paper);margin:6px 0">Pichet's 5 Japan operators (22.4d each) + Sarah's Flix SE (30.8d). Push to API or move billing earlier in cycle. Expected lift: Pichet → &lt;10d, Sarah → &lt;10d.</p>
+    </div>
+    <div class="card hl">
+      <h3>② Finance conversation</h3>
+      <p style="font-size:13.5px;line-height:1.55;color:var(--paper);margin:6px 0">March–April paid&lt;7d collapse needs an explanation. Was it staffing, process, or queue prioritisation? Find the cause; ringfence the fix. Should restore Mar–Apr to 65%+.</p>
+    </div>
+    <div class="card hl">
+      <h3>③ Chronic operators</h3>
+      <p style="font-size:13.5px;line-height:1.55;color:var(--paper);margin:6px 0">Sapthaweephol, Phuket Marine, Anda Krabi all 20+ days consistently. "We noticed" message to supplier side. If no improvement in 30d, tier-2 escalation.</p>
+    </div>
+  </div>
+  <div style="margin-top:20px;font-size:14px;color:var(--mint);max-width:60ch;line-height:1.55">If we close ① and ② this quarter: <strong>created&lt;4d</strong> 62% → ~75%, <strong>paid&lt;7d</strong> 59% → ~75%. Closing the remaining 10 points to 85% needs structural moves (API coverage, cycle renegotiation).</div>
+</section>
+
+<script>
+  // ===== Data =====
+  const matrix = [
+    {a:"Pinyapat Chainara", id:"pinyapat", n:1014, avg:3.2, cr:74, pd:64, note:"Closest to bar; volume + discipline.",
+     m:[["Jan",229,3.4,52,73],["Feb",200,2.3,87,84],["Mar",224,3.1,83,52],["Apr",184,1.7,79,35],["May",176,5.6,70,74],["Jun*",1,0.0,100,100]]},
+    {a:"Sompong Saengphet", id:"sompong", n:734, avg:3.6, cr:69, pd:60, note:"Similar pattern; one chronic operator.",
+     m:[["Jan",128,3.5,39,67],["Feb",165,3.9,76,65],["Mar",167,3.9,80,63],["Apr",140,2.1,74,34],["May",133,4.6,73,70],["Jun*",1,1.0,100,100]]},
+    {a:"Pradtana Poonsri", id:"pradtana", n:368, avg:5.0, cr:49, pd:72, note:"Inverse — slow create, fast pay.",
+     m:[["Jan",63,6.7,3,59],["Feb",55,2.9,73,78],["Mar",62,9.6,68,73],["Apr",78,3.5,60,71],["May",80,4.8,25,69],["Jun*",30,0.0,100,100]]},
+    {a:"Madina Zhumabayeva", id:"madina", n:155, avg:10.9, cr:24, pd:28, note:"Indonesia book — structural slowness.",
+     m:[["Jan",32,16.2,0,0],["Feb",28,7.4,68,71],["Mar",29,8.1,31,31],["Apr",33,12.1,21,24],["May",32,10.3,3,19],["Jun*",1,0.0,100,100]]},
+    {a:"Sarah Wong Soo Yee", id:"sarah", n:102, avg:13.4, cr:19, pd:21, note:"Flat 11–16d every month; Flix SE is the drag.",
+     m:[["Jan",17,12.5,6,6],["Feb",23,15.7,35,35],["Mar",22,11.9,23,27],["Apr",21,15.1,14,19],["May",18,11.8,6,6],["Jun*",1,0.0,100,100]]},
+    {a:"Pichet", id:"pichet", n:47, avg:18.0, cr:15, pd:17, note:"Japan batched cycles — workflow not discipline.",
+     m:[["Jan",10,16.9,0,10],["Feb",14,10.2,36,36],["Mar",9,23.4,0,0],["Apr",7,25.0,0,0],["May",7,21.0,29,29]]}
+  ];
+
+  function pctClass(p){
+    if(p>=85) return "g85";
+    if(p>=70) return "g70";
+    if(p>=50) return "g50";
+    if(p>=30) return "g30";
+    return "bad";
+  }
+  function slaShade(d){
+    if(d<=3) return 'style="color:var(--good);font-weight:600"';
+    if(d<=7) return 'style="color:var(--warn);font-weight:600"';
+    if(d<=14) return 'style="color:#993C1D;font-weight:600"';
+    return 'style="color:var(--bad);font-weight:700"';
+  }
+
+  // Agent comparison table
+  const cb = document.getElementById("agentCmpBody");
+  matrix.forEach(ag=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><strong>${ag.a}</strong></td>
+      <td class="num">${ag.n.toLocaleString()}</td>
+      <td class="num" ${slaShade(ag.avg)}>${ag.avg.toFixed(1)}d</td>
+      <td class="num"><span class="pct ${pctClass(ag.cr)}">${ag.cr}%</span></td>
+      <td class="num"><span class="pct ${pctClass(ag.pd)}">${ag.pd}%</span></td>
+      <td style="font-size:12px;color:var(--muted)">${ag.note}</td>`;
+    cb.appendChild(tr);
+  });
+
+  // Per-agent monthly tables
+  matrix.forEach(ag=>{
+    const tb = document.getElementById("agent-"+ag.id);
+    if(!tb) return;
+    ag.m.forEach(r=>{
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${r[0]}</td>
+        <td class="num">${r[1]}</td>
+        <td class="num" ${slaShade(r[2])}>${r[2].toFixed(1)}d</td>
+        <td class="num"><span class="pct ${pctClass(r[3])}">${r[3]}%</span></td>
+        <td class="num"><span class="pct ${pctClass(r[4])}">${r[4]}%</span></td>`;
+      tb.appendChild(tr);
+    });
+    const tot = document.createElement("tr");
+    tot.className = "tot";
+    tot.innerHTML = `<td>YTD</td>
+      <td class="num">${ag.n}</td>
+      <td class="num">${ag.avg.toFixed(1)}d</td>
+      <td class="num"><span class="pct ${pctClass(ag.cr)}">${ag.cr}%</span></td>
+      <td class="num"><span class="pct ${pctClass(ag.pd)}">${ag.pd}%</span></td>`;
+    tb.appendChild(tot);
+  });
+
+  // Distribution by invoice — aligned to 4d SLA boundary
+  const distInvData = [
+    ["≤ 0",     "Early / same-day",   504, 20.8, true],
+    ["1–3",     "On time (pass)",     999, 41.3, true],
+    ["4–7",     "Just over target",   546, 22.6, false],
+    ["8–14",    "Late",               197,  8.1, false],
+    ["15–30",   "Very late",          131,  5.4, false],
+    ["> 30",    "Critical",            43,  1.8, false]
+  ];
+  const colors = ["#9FE1CB","#5DCAA5","#FAC775","#F0997B","#D85A30","#A32D2D"];
+  const distEl = document.getElementById("distInv");
+  const maxBar = Math.max(...distInvData.map(d=>d[3]));
+  distInvData.forEach((d,i)=>{
+    const w = (d[3]/maxBar)*100;
+    const passDot = d[4] ? `<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--good);margin-right:6px;vertical-align:middle"></span>`
+                         : `<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--bad);margin-right:6px;vertical-align:middle"></span>`;
+    distEl.innerHTML += `
+      <div style="display:grid;grid-template-columns:70px 150px 1fr 110px;align-items:center;gap:14px;margin:6px 0;font-size:13px">
+        <div style="font-weight:700;color:var(--teal);font-variant-numeric:tabular-nums">${passDot}${d[0]}d</div>
+        <div style="color:var(--muted);font-size:12px">${d[1]}</div>
+        <div style="background:var(--soft);height:16px;border-radius:4px;overflow:hidden"><div style="width:${w}%;height:100%;background:${colors[i]}"></div></div>
+        <div style="text-align:right;font-variant-numeric:tabular-nums"><strong style="color:var(--teal)">${d[2].toLocaleString()}</strong> <span style="color:var(--muted)">· ${d[3].toFixed(1)}%</span></div>
+      </div>`;
+  });
+
+  // Monthly trend
+  const trend = [["2026-01",479,35.9,61.2],["2026-02",485,76.5,72.4],["2026-03",513,72.9,55.0],["2026-04",463,66.3,38.7],["2026-05",446,54.9,64.6],["2026-06 (partial)",34,100.0,100.0]];
+  const tb = document.getElementById("trendBody");
+  trend.forEach(t=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><strong>${t[0]}</strong></td>
+      <td class="num">${t[1]}</td>
+      <td class="num"><span class="pct ${pctClass(t[2])}">${t[2].toFixed(1)}%</span></td>
+      <td class="num"><span class="pct ${pctClass(t[3])}">${t[3].toFixed(1)}%</span></td>`;
+    tb.appendChild(tr);
+  });
+
+  // Offenders
+  const offenders = [
+    ["Phi Phi Logistic and Tour TMS",4,63.0,"catch-up"],
+    ["Phuket Marine Travel",4,36.2,"chronic"],
+    ["Anda Krabi Sea Tour",4,35.0,"chronic"],
+    ["Ranong Ferry",3,33.3,"catch-up"],
+    ["12go Group Booking",2,33.0,"chronic"],
+    ["Flix SE",5,30.8,"chronic"],
+    ["WBF Online",3,25.7,"batched"],
+    ["SiKat TMS (api)",2,23.5,"chronic"],
+    ["Tourist Bus Sakura Kotsu",5,22.4,"batched"],
+    ["AT Liner API",5,22.4,"batched"],
+    ["Kirakira Bus API",5,22.4,"batched"],
+    ["Sakura Kotsu",5,22.4,"batched"],
+    ["Anis Transport (new)",5,22.4,"chronic"],
+    ["Sapthaweephol Tour and Travel TMS",8,21.8,"chronic"],
+    ["My Boracay Guide",3,21.3,"chronic"]
+  ];
+  const offMax = Math.max(...offenders.map(o=>o[2]));
+  const offEl = document.getElementById("offTable");
+  const tagBg = {"catch-up":"var(--mint)","batched":"var(--peach)","chronic":"#F0997B"};
+  offenders.forEach(o=>{
+    const w = (o[2]/offMax)*100;
+    const color = o[2]>=30?"#A32D2D":o[2]>=15?"#D85A30":"#EF9F27";
+    offEl.innerHTML += `
+      <div style="display:grid;grid-template-columns:260px 1fr 70px 90px;align-items:center;gap:12px;margin:3px 0;font-size:12.5px">
+        <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span style="font-weight:500">${o[0]}</span> <span style="color:var(--muted)">(n=${o[1]})</span></div>
+        <div style="background:var(--soft);height:12px;border-radius:4px;overflow:hidden"><div style="width:${w}%;height:100%;background:${color}"></div></div>
+        <div style="text-align:right;font-variant-numeric:tabular-nums"><strong style="color:var(--teal)">${o[2].toFixed(1)}d</strong></div>
+        <div style="text-align:right"><span class="pill" style="background:${tagBg[o[3]]};color:var(--teal);font-size:10px">${o[3]}</span></div>
+      </div>`;
+  });
+
+  // ===== Nav =====
+  const slides = document.querySelectorAll(".slide");
+  let cur = 0;
+  function show(i){
+    cur = Math.max(0, Math.min(slides.length-1, i));
+    slides.forEach((s,j)=>s.classList.toggle("active", j===cur));
+    document.getElementById("progress").style.width = ((cur+1)/slides.length*100)+"%";
+    document.getElementById("pagenum").textContent = (cur+1)+" / "+slides.length;
+    document.body.classList.toggle("dark-slide", slides[cur].classList.contains("dark"));
+  }
+  show(0);
+  document.getElementById("prev").onclick = ()=>show(cur-1);
+  document.getElementById("next").onclick = ()=>show(cur+1);
+  document.addEventListener("keydown", e=>{
+    if(e.key==="ArrowRight"||e.key===" "||e.key==="PageDown") show(cur+1);
+    if(e.key==="ArrowLeft"||e.key==="PageUp") show(cur-1);
+  });
+  let wheelLock = false;
+  document.addEventListener("wheel", e=>{
+    if(wheelLock) return;
+    if(Math.abs(e.deltaY) < 30) return;
+    wheelLock = true;
+    show(cur + (e.deltaY > 0 ? 1 : -1));
+    setTimeout(()=>wheelLock=false, 600);
+  }, {passive:true});
+  document.addEventListener("click", e=>{
+    if(e.target.closest("button,a,table,.card,.leg,.bar-row")) return;
+    const x = e.clientX / window.innerWidth;
+    if(x > 0.7) show(cur+1);
+    else if(x < 0.3) show(cur-1);
+  });
+</script>
